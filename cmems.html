@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 생산관리 시스템 (MES)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Tailwind class-based dark mode configuration
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {}
+            }
+        }
+    </script>
+    <!-- Google Fonts Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons for Beautiful UI -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        html {
+            transition: font-size 0.2s ease;
+        }
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for better styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- 네비게이션 헤더 -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40 dark:bg-slate-950 dark:border-b dark:border-slate-800 transition-colors duration-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 p-2.5 rounded-xl shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-industry text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">스마트 생산관리 시스템 <span class="text-indigo-400 font-semibold text-sm">v2.0</span></h1>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">종합 진척률 실시간 모니터링 및 작업자 환경 제어 특화</p>
+                </div>
+            </div>
+            
+            <!-- 환경 설정 컨트롤 & 보조 도구 모음 -->
+            <div class="flex flex-wrap items-center gap-4 justify-center md:justify-end">
+                <!-- 폰트 크기 조절기 -->
+                <div class="flex items-center bg-slate-800 dark:bg-slate-900 border border-slate-700 dark:border-slate-800 rounded-xl p-1 gap-1">
+                    <button onclick="adjustFontSize(-1)" class="w-8 h-8 rounded-lg hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-all" title="글씨 작게">
+                        <span class="text-xs font-bold">A-</span>
+                    </button>
+                    <span id="font-size-label" class="text-xs font-bold px-2 text-indigo-400 min-w-[50px] text-center">보통 (2)</span>
+                    <button onclick="adjustFontSize(1)" class="w-8 h-8 rounded-lg hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-all" title="글씨 크게">
+                        <span class="text-xs font-bold">A+</span>
+                    </button>
+                </div>
+
+                <!-- 다크/라이트모드 토글 버튼 -->
+                <button onclick="toggleTheme()" class="bg-slate-800 dark:bg-slate-900 hover:bg-slate-700 border border-slate-700 dark:border-slate-800 text-slate-300 hover:text-white p-2.5 rounded-xl transition-all" title="주야간 테마 변경">
+                    <i id="theme-toggle-icon" class="fa-solid fa-moon text-sm"></i>
+                </button>
+
+                <!-- 실시간 시계 -->
+                <div class="text-right hidden xl:block border-l border-slate-800 pl-4">
+                    <p class="text-[10px] text-slate-500">시스템 현재 시간</p>
+                    <p id="live-clock" class="text-xs font-semibold text-slate-300">2026-05-20 15:29:05</p>
+                </div>
+
+                <!-- 초기화 -->
+                <button onclick="resetAllData()" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white transition-all text-xs font-semibold py-2 px-3.5 rounded-xl border border-rose-500/30 flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> 전체 초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
+
+        <!-- 대시보드 위젯 -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- 등록 작업자 카드 -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-between transition-colors duration-200">
+                <div class="space-y-1.5">
+                    <p class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">등록된 작업자</p>
+                    <div class="flex items-baseline gap-2">
+                        <span id="stat-workers-count" class="text-3xl font-bold text-slate-900 dark:text-white">0</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">/ 10 명</span>
+                    </div>
+                </div>
+                <div class="bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 p-3.5 rounded-xl">
+                    <i class="fa-solid fa-users text-2xl"></i>
+                </div>
+            </div>
+
+            <!-- 현재 생산중 카드 -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-between transition-colors duration-200">
+                <div class="space-y-1.5">
+                    <p class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">실시간 가동중</p>
+                    <div class="flex items-baseline gap-2">
+                        <span id="stat-active-count" class="text-3xl font-bold text-emerald-600 dark:text-emerald-400">0</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">명 작동중</span>
+                    </div>
+                </div>
+                <div class="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 p-3.5 rounded-xl">
+                    <i class="fa-solid fa-circle-play text-2xl"></i>
+                </div>
+            </div>
+
+            <!-- 오늘 총 생산량 카드 -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-between transition-colors duration-200">
+                <div class="space-y-1.5">
+                    <p class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">총 완료 수량</p>
+                    <div class="flex items-baseline gap-2">
+                        <span id="stat-total-qty" class="text-3xl font-bold text-indigo-600 dark:text-indigo-400">0</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">개 완료</span>
+                    </div>
+                </div>
+                <div class="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 p-3.5 rounded-xl">
+                    <i class="fa-solid fa-boxes-stacked text-2xl"></i>
+                </div>
+            </div>
+
+            <!-- 평균 ST 카드 -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-between transition-colors duration-200">
+                <div class="space-y-1.5">
+                    <p class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">전체 평균 ST</p>
+                    <div class="flex items-baseline gap-2">
+                        <span id="stat-avg-st" class="text-3xl font-bold text-violet-600 dark:text-violet-400">0.0</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">초/개</span>
+                    </div>
+                </div>
+                <div class="bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 p-3.5 rounded-xl">
+                    <i class="fa-solid fa-stopwatch text-2xl"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 작업지시 및 진행률 & 작업자 관리 (2열 그리드 레이아웃) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- 왼쪽: 오늘의 작업지시 및 진행률 대시보드 (도넛 그래프 포함) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 lg:col-span-8 flex flex-col justify-between space-y-4 transition-colors duration-200">
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-indigo-600 dark:text-indigo-400"></i>
+                            오늘의 작업지시 품목 및 진행 현황
+                        </h2>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">설정된 일일 목표 수량 대비 전체 달성도 및 개별 진척 상황을 실시간 확인합니다.</p>
+
+                    <!-- 내부 그리드 분할: 왼쪽 개별 리스트, 오른쪽 종합 도넛그래프 -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                        
+                        <!-- 개별 리스트 및 입력 폼 (col-span-7) -->
+                        <div class="md:col-span-7 space-y-4">
+                            <!-- 지시 추가 미니 폼 -->
+                            <div class="bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-xl space-y-3 border border-slate-100 dark:border-slate-800/60 transition-colors duration-200">
+                                <p class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-square-plus text-indigo-500"></i>새 작업지시 등록
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                    <div class="sm:col-span-7">
+                                        <input type="text" id="new-wo-product" placeholder="지시 품목명 (예: A-Type 반도체칩)"
+                                            class="w-full px-3 py-1.5 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-slate-900 dark:text-white">
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <input type="number" id="new-wo-qty" min="1" placeholder="목표 수량"
+                                            class="w-full px-3 py-1.5 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-slate-900 dark:text-white">
+                                    </div>
+                                    <button onclick="addWorkOrder()" class="sm:col-span-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs transition-all whitespace-nowrap shadow-sm">
+                                        추가
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 작업지시 리스트/진행바 구역 -->
+                            <div class="space-y-3 max-h-[220px] overflow-y-auto pr-1" id="work-orders-container">
+                                <!-- 동적 작업지시 항목 렌더링 영역 -->
+                            </div>
+                        </div>
+
+                        <!-- 실시간 종합 도넛 그래프 영역 (col-span-5) -->
+                        <div class="md:col-span-5 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-800/30 rounded-2xl p-4 border border-slate-100 dark:border-slate-800/80 transition-colors">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 tracking-wide flex items-center gap-1">
+                                <i class="fa-solid fa-percent text-[10px]"></i> 실시간 종합 달성률
+                            </span>
+                            
+                            <!-- 도넛 그래프 컨테이너 -->
+                            <div class="relative w-36 h-36">
+                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                    <!-- Background Circle -->
+                                    <circle cx="50" cy="50" r="40" 
+                                        class="stroke-slate-200 dark:stroke-slate-700 fill-none" 
+                                        stroke-width="11" />
+                                    <!-- Dynamic Progress Circle -->
+                                    <circle id="donut-progress-bar" cx="50" cy="50" r="40" 
+                                        class="stroke-indigo-600 dark:stroke-indigo-500 fill-none transition-all duration-500" 
+                                        stroke-width="11" 
+                                        stroke-dasharray="251.327" 
+                                        stroke-dashoffset="251.327" 
+                                        stroke-linecap="round" />
+                                </svg>
+                                <!-- Center Percent Label -->
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span id="donut-percent-text" class="text-2xl font-black text-slate-900 dark:text-white leading-none">0%</span>
+                                    <span class="text-[9px] text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1 font-semibold">TOTAL STATUS</span>
+                                </div>
+                            </div>
+
+                            <!-- 상세 목표 대비 수치 안내 -->
+                            <div class="mt-4 grid grid-cols-2 gap-4 w-full text-center divide-x divide-slate-200 dark:divide-slate-850">
+                                <div>
+                                    <p class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">총 지시 수량</p>
+                                    <p id="donut-total-target" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mt-0.5">0</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">총 완성 수량</p>
+                                    <p id="donut-total-completed" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mt-0.5">0</p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 작업자 추가 및 등록 관리 -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 lg:col-span-4 flex flex-col justify-between space-y-4 transition-colors duration-200">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-user-plus text-indigo-600 dark:text-indigo-400"></i>
+                        작업자 관리 및 등록
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">최대 10명까지 작업자를 등록하고 실시간 라인을 구성하세요.</p>
+
+                    <!-- 작업자 등록 폼 -->
+                    <div class="flex gap-2 mb-6">
+                        <div class="relative flex-grow">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-user text-sm"></i>
+                            </span>
+                            <input type="text" id="new-worker-name" placeholder="새 작업자 이름 입력" maxlength="8"
+                                class="pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-sm w-full transition-all text-slate-900 dark:text-white">
+                        </div>
+                        <button onclick="addWorker()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-5 rounded-xl text-sm transition-all flex items-center gap-1.5 whitespace-nowrap shadow-md shadow-indigo-100 dark:shadow-none">
+                            <i class="fa-solid fa-plus"></i> 추가
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 실시간 등록 현황 바 -->
+                <div class="bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 rounded-xl p-3 space-y-2 text-xs transition-colors duration-200">
+                    <span class="font-semibold text-slate-500 dark:text-slate-400 block">현재 등록된 작업자 명단:</span>
+                    <div id="worker-pills-container" class="flex flex-wrap gap-1.5">
+                        <!-- 작업자 배지들이 여기 동적으로 렌더링됩니다 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 실시간 작업자 스테이션 (최대 10개 카드) -->
+        <section class="space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-desktop text-emerald-600 dark:text-emerald-400"></i>
+                        실시간 생산 라인 상황판 (작업대)
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">제품(지시 품목)을 선택하거나 입력한 뒤 시작 및 종료를 처리합니다.</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 py-1.5 px-3 rounded-lg transition-colors duration-200">
+                    <span class="w-2.5 h-2.5 bg-slate-300 dark:bg-slate-600 rounded-full inline-block"></span> 대기중
+                    <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block ml-2 animate-ping"></span> 생산중
+                </div>
+            </div>
+
+            <!-- 작업대 그리드 컨테이너 -->
+            <div id="worker-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+                <!-- 작업자 카드가 동적으로 주입됩니다 -->
+                <!-- 빈 상태 가이드 메시 -->
+                <div id="empty-workers-state" class="col-span-full bg-white dark:bg-slate-900 rounded-2xl py-12 px-4 text-center border border-dashed border-slate-200 dark:border-slate-800">
+                    <div class="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fa-solid fa-users-slash text-2xl"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-700 dark:text-slate-300">등록된 작업자가 없습니다</h3>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">상단의 작업자 관리 섹션에서 작업자를 먼저 등록해주세요.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 수량 입력 모달 (종료 버튼 클릭 시 출력되는 모던 팝업) -->
+        <div id="qty-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full mx-4 shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden transform scale-95 transition-transform duration-300">
+                <!-- 모달 헤더 -->
+                <div class="bg-slate-900 dark:bg-slate-950 text-white px-6 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-check text-emerald-400 text-lg"></i>
+                        <h3 class="font-bold text-base" id="modal-title">생산 완료 수량 입력</h3>
+                    </div>
+                    <button onclick="closeQtyModal()" class="text-slate-400 hover:text-white transition-all">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+                <!-- 모달 본문 -->
+                <div class="p-6 space-y-4">
+                    <input type="hidden" id="modal-worker-id">
+                    
+                    <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 text-xs space-y-1 transition-colors duration-200">
+                        <div class="flex justify-between"><span class="text-slate-400 dark:text-slate-500">작업자:</span><span id="modal-worker-name" class="font-semibold text-slate-700 dark:text-slate-200">-</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400 dark:text-slate-500">생산제품:</span><span id="modal-product-name" class="font-semibold text-slate-700 dark:text-slate-200">-</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400 dark:text-slate-500">총 경과 시간:</span><span id="modal-elapsed-time" class="font-semibold text-indigo-600 dark:text-indigo-400">-</span></div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="modal-qty-input" class="block text-xs font-semibold text-slate-500 dark:text-slate-400">생산 완료 수량 (개)</label>
+                        <input type="number" id="modal-qty-input" min="1" placeholder="수량을 숫자로 입력해 주세요" 
+                            class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white text-base font-bold text-center text-slate-800 dark:text-white transition-all">
+                        <p class="text-[11px] text-slate-400 dark:text-slate-500"><i class="fa-solid fa-circle-info"></i> ST 계산 공식 = [총 소요 시간(초) ÷ 완료 수량(개)]</p>
+                    </div>
+                </div>
+                <!-- 모달 푸터 -->
+                <div class="bg-slate-50 dark:bg-slate-800/40 px-6 py-4 flex gap-3 justify-end border-t border-slate-100 dark:border-slate-800 transition-colors duration-200">
+                    <button onclick="closeQtyModal()" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-755 rounded-xl text-xs font-semibold transition-all">
+                        취소
+                    </button>
+                    <button onclick="submitProductionEnd()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all shadow-md shadow-emerald-100 dark:shadow-none">
+                        생산 완료 저장
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 커스텀 컨펌 모달 (alert 및 confirm 방지 기능) -->
+        <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full mx-4 shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden transform scale-95 transition-transform duration-300">
+                <div class="p-6 space-y-4 text-center">
+                    <div id="confirm-icon-box" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 w-12 h-12 rounded-full flex items-center justify-center mx-auto">
+                        <i id="confirm-icon" class="fa-solid fa-triangle-exclamation text-xl"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base" id="confirm-modal-title">작업 확인</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400" id="confirm-modal-message">정말로 진행하시겠습니까?</p>
+                    </div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-800/40 px-6 py-4 flex gap-3 justify-center border-t border-slate-100 dark:border-slate-800">
+                    <button id="confirm-cancel-btn" class="flex-1 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-755 rounded-xl text-xs font-semibold transition-all">
+                        취소
+                    </button>
+                    <button id="confirm-ok-btn" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-md">
+                        확인
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 생산 가동 이력 로그 및 분석 -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6 transition-colors duration-200">
+            <div class="flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-indigo-600 dark:text-indigo-400"></i>
+                        생산 완료 이력 및 실시간 ST 로그
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">실시간으로 연산된 생산 소요시간과 개당 ST(공정 표준시간)가 저장됩니다.</p>
+                </div>
+                <!-- 로그 컨트롤 영역 -->
+                <div class="flex flex-wrap items-center gap-2.5 self-end lg:self-auto w-full lg:w-auto">
+                    <!-- 검색 필터 -->
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" id="log-search-input" onkeyup="filterLogs()" placeholder="작업자 또는 제품 검색..." 
+                            class="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white w-full sm:w-48 transition-all text-slate-900 dark:text-white">
+                    </div>
+                    <!-- CSV 다운로드 -->
+                    <button onclick="exportLogsToCSV()" class="bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-semibold py-1.5 px-3.5 rounded-lg text-xs transition-all flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800">
+                        <i class="fa-solid fa-file-excel"></i> CSV 내보내기
+                    </button>
+                    <!-- 로그 클리어 -->
+                    <button onclick="clearLogs()" class="bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-semibold py-1.5 px-3.5 rounded-lg text-xs transition-all flex items-center gap-1.5 border border-slate-200 dark:border-slate-800">
+                        <i class="fa-solid fa-trash-can"></i> 이력 삭제
+                    </button>
+                </div>
+            </div>
+
+            <!-- 이력 데이터 테이블 -->
+            <div class="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-semibold text-xs border-b border-slate-100 dark:border-slate-800">
+                            <th class="py-3.5 px-4 text-center w-12">번호</th>
+                            <th class="py-3.5 px-4">작업자</th>
+                            <th class="py-3.5 px-4">생산 제품명</th>
+                            <th class="py-3.5 px-4 text-center">시작 시간</th>
+                            <th class="py-3.5 px-4 text-center">종료 시간</th>
+                            <th class="py-3.5 px-4 text-center">총 소요 시간</th>
+                            <th class="py-3.5 px-4 text-center">완료 수량</th>
+                            <th class="py-3.5 px-4 text-center bg-indigo-50/50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-400 font-bold">ST (초 / 개당)</th>
+                            <th class="py-3.5 px-4 text-center w-16">기능</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                        <!-- 로그 데이터가 동적으로 주입됩니다 -->
+                        <tr id="empty-logs-state">
+                            <td colspan="9" class="py-12 px-4 text-center text-slate-400 dark:text-slate-500">
+                                <div class="mb-2"><i class="fa-solid fa-inbox text-xl"></i></div>
+                                생산 완료 데이터가 없습니다. 작업대에서 생산을 시작하고 완료해 보세요!
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 정보 영역 -->
+    <footer class="bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-900 py-6 mt-12 text-center text-xs text-slate-400 dark:text-slate-500 transition-colors duration-200">
+        <div class="max-w-7xl mx-auto px-4">
+            <p>© 2026 Smart MES System. All rights reserved. Designed for Production Efficiency Management.</p>
+            <p class="mt-1 text-[10px] text-slate-400 dark:text-slate-600">측정 공식: ST(Standard Time) = 소요시간(초) ÷ 생산수량(개). 초 단위 정밀 분석이 가능합니다.</p>
+        </div>
+    </footer>
+
+    <!-- 자바스크립트 비즈니스 로직 -->
+    <script>
+        // 전역 상태 변수들
+        let workers = [];
+        let logs = [];
+        let workOrders = [];
+        let timerInterval = null;
+        
+        // 디스플레이 기본 설정
+        let activeTheme = 'light'; // 'light' or 'dark'
+        let fontSizeLevel = 2; // 1(작게), 2(보통), 3(크게), 4(아주 크게)
+        const fontSizesMap = {
+            1: { px: '14px', label: '작게 (1)' },
+            2: { px: '16px', label: '보통 (2)' },
+            3: { px: '18px', label: '크게 (3)' },
+            4: { px: '21px', label: '아주 크게 (4)' }
+        };
+
+        // 로컬스토리지에서 이전 데이터 불러오기
+        function loadData() {
+            const savedWorkers = localStorage.getItem('mes_workers');
+            const savedLogs = localStorage.getItem('mes_logs');
+            const savedWorkOrders = localStorage.getItem('mes_work_orders');
+            const savedTheme = localStorage.getItem('mes_theme');
+            const savedFontSize = localStorage.getItem('mes_font_size');
+            
+            // 디스플레이 설정 복구
+            if (savedTheme) {
+                activeTheme = savedTheme;
+            } else {
+                // OS 환경 감지하여 기본 테마 선정
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    activeTheme = 'dark';
+                }
+            }
+            applyTheme();
+
+            if (savedFontSize) {
+                fontSizeLevel = parseInt(savedFontSize);
+            }
+            applyFontSize();
+
+            if (savedWorkers) {
+                workers = JSON.parse(savedWorkers);
+                // 브라우저 이탈 방지용 대기 전환 처리
+                workers.forEach(w => {
+                    if (w.status === 'running') {
+                        w.status = 'idle';
+                        w.elapsed = 0;
+                        w.startTime = null;
+                    }
+                });
+            } else {
+                // 초기 기본 작업자
+                workers = [
+                    { id: 'w1', name: '홍길동', status: 'idle', currentProduct: 'A-Type 반도체칩', startTime: null, elapsed: 0 },
+                    { id: 'w2', name: '김철수', status: 'idle', currentProduct: 'B-Type 배터리모듈', startTime: null, elapsed: 0 },
+                    { id: 'w3', name: '이영희', status: 'idle', currentProduct: 'C-Type 커넥터', startTime: null, elapsed: 0 }
+                ];
+            }
+            
+            if (savedLogs) {
+                logs = JSON.parse(savedLogs);
+            }
+
+            if (savedWorkOrders) {
+                workOrders = JSON.parse(savedWorkOrders);
+            } else {
+                workOrders = [
+                    { id: 'wo1', productName: 'A-Type 반도체칩', targetQty: 100 },
+                    { id: 'wo2', productName: 'B-Type 배터리모듈', targetQty: 50 },
+                    { id: 'wo3', productName: 'C-Type 커넥터', targetQty: 200 }
+                ];
+            }
+        }
+
+        // 로컬스토리지에 데이터 저장
+        function saveData() {
+            localStorage.setItem('mes_workers', JSON.stringify(workers));
+            localStorage.setItem('mes_logs', JSON.stringify(logs));
+            localStorage.setItem('mes_work_orders', JSON.stringify(workOrders));
+            localStorage.setItem('mes_theme', activeTheme);
+            localStorage.setItem('mes_font_size', fontSizeLevel);
+        }
+
+        // 주야간 테마 처리 로직
+        function toggleTheme() {
+            activeTheme = activeTheme === 'light' ? 'dark' : 'light';
+            saveData();
+            applyTheme();
+            showToast(`화면 테마를 ${activeTheme === 'dark' ? '다크(밤)' : '라이트(낮)'} 모드로 변경했습니다.`, 'info');
+        }
+
+        function applyTheme() {
+            const root = document.documentElement;
+            const icon = document.getElementById('theme-toggle-icon');
+            
+            if (activeTheme === 'dark') {
+                root.classList.add('dark');
+                if (icon) {
+                    icon.className = 'fa-solid fa-sun text-sm text-amber-400';
+                }
+            } else {
+                root.classList.remove('dark');
+                if (icon) {
+                    icon.className = 'fa-solid fa-moon text-sm';
+                }
+            }
+        }
+
+        // 폰트 크기 변경 처리 로직 (HTML 요소의 기본 font-size 변경으로 rem 유동적 스케일 조절)
+        function adjustFontSize(direction) {
+            const nextLevel = fontSizeLevel + direction;
+            if (nextLevel < 1 || nextLevel > 4) {
+                showToast("지정 가능한 글자 크기 한계입니다.", "warning");
+                return;
+            }
+            fontSizeLevel = nextLevel;
+            saveData();
+            applyFontSize();
+            showToast(`화면 글자 크기가 '${fontSizesMap[fontSizeLevel].label.split(' ')[0]}'으로 조정되었습니다.`, 'info');
+        }
+
+        function applyFontSize() {
+            const config = fontSizesMap[fontSizeLevel];
+            document.documentElement.style.fontSize = config.px;
+            
+            const labelEl = document.getElementById('font-size-label');
+            if (labelEl) {
+                labelEl.textContent = config.label;
+            }
+        }
+
+        // 실시간 시계 동기화
+        function startLiveClock() {
+            const clockEl = document.getElementById('live-clock');
+            setInterval(() => {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const date = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                if (clockEl) {
+                    clockEl.textContent = `${year}-${month}-${date} ${hours}:${minutes}:${seconds}`;
+                }
+            }, 1000);
+        }
+
+        // 활성화된 타이머 일괄 관리 루프 (초당 가동)
+        function startTimerLoop() {
+            if (timerInterval) clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                let isAnyRunning = false;
+                
+                workers.forEach(worker => {
+                    if (worker.status === 'running') {
+                        worker.elapsed += 1;
+                        isAnyRunning = true;
+                        
+                        // 화면 내 해당 타이머 요소 업데이트
+                        const elapsedEl = document.getElementById(`elapsed-${worker.id}`);
+                        if (elapsedEl) {
+                            elapsedEl.textContent = formatTime(worker.elapsed);
+                        }
+                    }
+                });
+                
+                if (isAnyRunning) {
+                    saveData(); // 경과 시간 주기적 백업
+                }
+            }, 1000);
+        }
+
+        // 초단위 데이터를 MM:SS 또는 HH:MM:SS 형태로 포매팅
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            
+            if (h > 0) {
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            }
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // 타임스탬프를 보기 좋게 포매팅 (HH:MM:SS)
+        function formatTimestamp(isoString) {
+            if (!isoString) return '-';
+            const date = new Date(isoString);
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            return `${hours}:${minutes}:${seconds}`;
+        }
+
+        // 특정 제품의 총 누적 생산 완료 개수 계산하기
+        function getCompletedQtyForProduct(productName) {
+            return logs
+                .filter(log => log.productName === productName)
+                .reduce((sum, log) => sum + parseInt(log.quantity || 0), 0);
+        }
+
+        // 실시간 대시보드 및 카운터 정보 동기화
+        function updateDashboardStats() {
+            const activeWorkersCount = workers.filter(w => w.status === 'running').length;
+            document.getElementById('stat-workers-count').textContent = workers.length;
+            document.getElementById('stat-active-count').textContent = activeWorkersCount;
+            
+            // 총 생산 수량 연산
+            const totalQty = logs.reduce((sum, log) => sum + parseInt(log.quantity || 0), 0);
+            document.getElementById('stat-total-qty').textContent = totalQty.toLocaleString();
+
+            // 평균 ST 연산
+            if (logs.length > 0) {
+                const totalST = logs.reduce((sum, log) => sum + parseFloat(log.st || 0), 0);
+                const avgST = (totalST / logs.length).toFixed(2);
+                document.getElementById('stat-avg-st').textContent = avgST;
+            } else {
+                document.getElementById('stat-avg-st').textContent = '0.0';
+            }
+
+            // 실시간 종합 도넛 그래프 갱신 가동
+            updateDonutChart();
+        }
+
+        // 실시간 종합 도넛 그래프 연산 및 드로잉
+        function updateDonutChart() {
+            let totalTarget = 0;
+            let totalCompleted = 0;
+
+            workOrders.forEach(wo => {
+                totalTarget += parseInt(wo.targetQty || 0);
+                totalCompleted += getCompletedQtyForProduct(wo.productName);
+            });
+
+            // 전체 달성률 퍼센트 구하기 (목표 없을 시 0%)
+            const percent = totalTarget > 0 ? (totalCompleted / totalTarget) * 100 : 0;
+            const roundedPercent = Math.round(percent);
+
+            const donutBar = document.getElementById('donut-progress-bar');
+            const percentText = document.getElementById('donut-percent-text');
+            const targetText = document.getElementById('donut-total-target');
+            const completedText = document.getElementById('donut-total-completed');
+
+            // SVG 도넛 채우기 제어 (radius 40 기준 둘레 251.327)
+            if (donutBar) {
+                const circumference = 251.327;
+                const strokePercent = Math.min(100, percent); // 시각 게이지 표현은 100%까지만 표현
+                const offset = circumference - (strokePercent / 100) * circumference;
+                donutBar.style.strokeDashoffset = offset;
+
+                // 달성 단계별 컬러맵핑
+                if (percent >= 90) {
+                    donutBar.className.baseVal = "stroke-emerald-500 fill-none transition-all duration-500";
+                } else if (percent >= 35) {
+                    donutBar.className.baseVal = "stroke-indigo-600 dark:stroke-indigo-500 fill-none transition-all duration-500";
+                } else {
+                    donutBar.className.baseVal = "stroke-rose-500 fill-none transition-all duration-500";
+                }
+            }
+
+            if (percentText) {
+                percentText.textContent = `${roundedPercent}%`;
+                if (percent >= 90) {
+                    percentText.className = "text-2xl font-black text-emerald-600 dark:text-emerald-400 leading-none";
+                } else if (percent >= 35) {
+                    percentText.className = "text-2xl font-black text-indigo-600 dark:text-indigo-400 leading-none";
+                } else {
+                    percentText.className = "text-2xl font-black text-rose-500 leading-none";
+                }
+            }
+
+            if (targetText) targetText.textContent = totalTarget.toLocaleString() + ' 개';
+            if (completedText) completedText.textContent = totalCompleted.toLocaleString() + ' 개';
+        }
+
+        // 오늘의 작업지시 & 진행률 렌더링
+        function renderWorkOrders() {
+            const container = document.getElementById('work-orders-container');
+            container.innerHTML = '';
+
+            if (workOrders.length === 0) {
+                container.innerHTML = `
+                    <div class="py-8 text-center text-slate-400 dark:text-slate-500 text-xs border border-dashed border-slate-150 dark:border-slate-800 rounded-xl">
+                        <i class="fa-solid fa-clipboard text-xl mb-1.5 block"></i>
+                        오늘 지정된 작업 목표가 없습니다. 위의 추가 폼에서 채워보세요!
+                    </div>
+                `;
+                return;
+            }
+
+            workOrders.forEach(wo => {
+                const completed = getCompletedQtyForProduct(wo.productName);
+                const rawProgress = wo.targetQty > 0 ? (completed / wo.targetQty) * 100 : 0;
+                const progressPercent = Math.min(100, Math.round(rawProgress));
+
+                // 달성 단계별 컬러맵핑 (개별 바)
+                let barColor = 'bg-rose-500'; // 0 ~ 34%
+                let bgPercent = 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50';
+                if (progressPercent >= 90) {
+                    barColor = 'bg-emerald-500'; // 90% ~ 100%
+                    bgPercent = 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50';
+                } else if (progressPercent >= 35) {
+                    barColor = 'bg-indigo-600 dark:bg-indigo-500'; // 35% ~ 89%
+                    bgPercent = 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50';
+                }
+
+                const item = document.createElement('div');
+                item.className = 'p-3 bg-slate-50 dark:bg-slate-800/20 rounded-xl border border-slate-100 dark:border-slate-800/80 space-y-2 transition-colors duration-200';
+                item.innerHTML = `
+                    <div class="flex justify-between items-center text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-800 dark:text-slate-200">${wo.productName}</span>
+                            <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${bgPercent}">
+                                ${progressPercent}% 달성
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-slate-500 dark:text-slate-400 text-[11px]">
+                                완료: <strong class="text-slate-800 dark:text-white">${completed.toLocaleString()}</strong> / ${wo.targetQty.toLocaleString()} 개
+                            </span>
+                            <button onclick="deleteWorkOrder('${wo.id}')" class="text-slate-300 dark:text-slate-600 hover:text-rose-500 dark:hover:text-rose-400 transition-all" title="지시 삭제">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- 진행바 -->
+                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 ${barColor}" style="width: ${progressPercent}%"></div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // 작업지시 새로 등록하기
+        function addWorkOrder() {
+            const prodInput = document.getElementById('new-wo-product');
+            const qtyInput = document.getElementById('new-wo-qty');
+
+            const prodName = prodInput.value.trim();
+            const targetQty = parseInt(qtyInput.value);
+
+            if (!prodName) {
+                showToast('지시 품목명을 입력해주세요.', 'warning');
+                prodInput.focus();
+                return;
+            }
+
+            if (isNaN(targetQty) || targetQty <= 0) {
+                showToast('목표 수량을 1개 이상 양수로 지정해주세요.', 'warning');
+                qtyInput.focus();
+                return;
+            }
+
+            // 중복 확인
+            const isDuplicate = workOrders.some(wo => wo.productName === prodName);
+            if (isDuplicate) {
+                showToast('동일 품목의 작업지시가 이미 등록되어 있습니다.', 'warning');
+                return;
+            }
+
+            const newId = 'wo_' + Date.now();
+            workOrders.push({
+                id: newId,
+                productName: prodName,
+                targetQty: targetQty
+            });
+
+            prodInput.value = '';
+            qtyInput.value = '';
+
+            saveData();
+            renderWorkOrders();
+            updateDonutChart();
+            renderWorkerGrid(); 
+            showToast(`작업지시 [${prodName}] 항목이 신규 추가되었습니다.`, 'success');
+        }
+
+        // 작업지시 제거
+        async function deleteWorkOrder(id) {
+            const wo = workOrders.find(o => o.id === id);
+            if (!wo) return;
+
+            // 커스텀 알림 처리 (Window confirm 대신 자체 컨펌 모달 활용)
+            const confirmed = await showConfirm(
+                '작업지시 제외',
+                `진짜로 [${wo.productName}] 작업지시를 목록에서 제외하시겠습니까?<br>해당 목표 수량 계산이 중단됩니다.`,
+                true
+            );
+
+            if (confirmed) {
+                workOrders = workOrders.filter(o => o.id !== id);
+                saveData();
+                renderWorkOrders();
+                updateDonutChart();
+                renderWorkerGrid(); 
+                showToast('작업지시 항목을 정상 삭제했습니다.', 'info');
+            }
+        }
+
+        // 작업자 상단 명단 배지 렌더링
+        function renderWorkerPills() {
+            const container = document.getElementById('worker-pills-container');
+            container.innerHTML = '';
+            
+            if (workers.length === 0) {
+                container.innerHTML = '<span class="text-slate-400 dark:text-slate-500">등록된 작업자가 없어 라인이 비어있습니다.</span>';
+                return;
+            }
+
+            workers.forEach(w => {
+                const badge = document.createElement('span');
+                badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold shadow-sm transition-colors duration-200 ${
+                    w.status === 'running' 
+                    ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' 
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                }`;
+                
+                badge.innerHTML = `
+                    <span class="w-1.5 h-1.5 rounded-full ${w.status === 'running' ? 'bg-emerald-500 animate-ping' : 'bg-slate-400 dark:bg-slate-600'}"></span>
+                    ${w.name}
+                    <button onclick="removeWorker('${w.id}')" class="text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors ml-1" title="작업자 삭제">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </button>
+                `;
+                container.appendChild(badge);
+            });
+        }
+
+        // 실시간 작업 현황 테이블/카드 렌더링
+        function renderWorkerGrid() {
+            const grid = document.getElementById('worker-grid');
+            const emptyState = document.getElementById('empty-workers-state');
+
+            // 기존 작업자 카드 요소들 전부 제거
+            const cards = grid.querySelectorAll('.worker-card');
+            cards.forEach(card => card.remove());
+
+            if (workers.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            workers.forEach((worker, index) => {
+                const isRunning = worker.status === 'running';
+                const card = document.createElement('div');
+                card.className = `worker-card bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm transition-all flex flex-col justify-between h-[300px] ${
+                    isRunning ? 'border-emerald-500 dark:border-emerald-600 ring-2 ring-emerald-500/10' : 'border-slate-100 dark:border-slate-800'
+                }`;
+                card.id = `card-${worker.id}`;
+
+                // 제품 입력 필드 셀렉트 박스
+                let productSelectOptions = `<option value="">-- 품목 선택 --</option>`;
+                workOrders.forEach(wo => {
+                    const isSelected = worker.currentProduct === wo.productName ? 'selected' : '';
+                    productSelectOptions += `<option value="${wo.productName}" ${isSelected}>[지시] ${wo.productName}</option>`;
+                });
+                
+                const isCustomProduct = worker.currentProduct && !workOrders.some(wo => wo.productName === worker.currentProduct);
+                if (isCustomProduct) {
+                    productSelectOptions += `<option value="${worker.currentProduct}" selected>[직접] ${worker.currentProduct}</option>`;
+                }
+                productSelectOptions += `<option value="CUSTOM_INPUT">💡 직접 타이핑 입력하기...</option>`;
+
+                card.innerHTML = `
+                    <div class="space-y-4">
+                        <!-- 카드 헤더 -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs">
+                                    ${index + 1}
+                                </span>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-100 text-base">${worker.name}</h4>
+                            </div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide transition-colors ${
+                                isRunning 
+                                ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' 
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700'
+                            }">
+                                ${isRunning ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-ping"></span>생산 가동중' : '대기중'}
+                            </span>
+                        </div>
+
+                        <!-- 생산 제품명 선택/인풋 영역 -->
+                        <div class="space-y-1.5">
+                            <label class="block text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase">생산 지시 품목</label>
+                            
+                            <!-- 품목 드롭다운 -->
+                            <select id="prod-select-${worker.id}" 
+                                onchange="handleProductSelect('${worker.id}')"
+                                ${isRunning ? 'disabled' : ''}
+                                class="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all disabled:bg-slate-100 dark:disabled:bg-slate-855 dark:disabled:text-slate-500 disabled:text-slate-500 font-medium text-slate-800 dark:text-slate-100">
+                                ${productSelectOptions}
+                            </select>
+
+                            <!-- 품목 직접 타이핑 -->
+                            <input type="text" id="prod-custom-${worker.id}" 
+                                placeholder="제품명 직접 입력" 
+                                value="${worker.currentProduct || ''}"
+                                ${isRunning ? 'disabled' : ''}
+                                class="${isCustomProduct ? '' : 'hidden'} w-full px-3 py-1.5 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all disabled:bg-slate-100 dark:disabled:bg-slate-855 dark:disabled:text-slate-500 text-slate-800 dark:text-slate-100 font-medium mt-1">
+                        </div>
+
+                        <!-- 실시간 경과 시간 -->
+                        <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl py-2.5 px-4 flex items-center justify-between transition-colors">
+                            <span class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">실시간 경과 시간</span>
+                            <span id="elapsed-${worker.id}" class="font-mono text-lg font-bold ${isRunning ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-600'}">
+                                ${formatTime(worker.elapsed)}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 생산 제어 액션 버튼들 -->
+                    <div class="pt-3 border-t border-slate-50 dark:border-slate-800 flex gap-2">
+                        ${!isRunning ? `
+                            <button onclick="startProduction('${worker.id}')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-indigo-100 dark:shadow-none">
+                                <i class="fa-solid fa-play"></i> 생산 시작
+                            </button>
+                        ` : `
+                            <button onclick="openEndProductionModal('${worker.id}')" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-rose-100 dark:shadow-none">
+                                <i class="fa-solid fa-stop"></i> 생산 종료
+                            </button>
+                        `}
+                    </div>
+                `;
+                
+                grid.appendChild(card);
+            });
+        }
+
+        // 드롭다운 변경 감지 처리 함수
+        function handleProductSelect(workerId) {
+            const select = document.getElementById(`prod-select-${workerId}`);
+            const customInput = document.getElementById(`prod-custom-${workerId}`);
+
+            if (select.value === 'CUSTOM_INPUT') {
+                customInput.classList.remove('hidden');
+                customInput.value = '';
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+                customInput.value = select.value;
+            }
+        }
+
+        // 새 작업자 등록
+        function addWorker() {
+            const input = document.getElementById('new-worker-name');
+            const name = input.value.trim();
+            
+            if (!name) {
+                showToast('작업자 이름을 입력해 주세요.', 'error');
+                return;
+            }
+
+            if (workers.length >= 10) {
+                showToast('작업자는 최대 10명까지만 추가할 수 있습니다.', 'warning');
+                return;
+            }
+
+            const isDuplicate = workers.some(w => w.name === name);
+            if (isDuplicate) {
+                showToast('동일한 이름의 작업자가 이미 존재합니다.', 'warning');
+                return;
+            }
+
+            const newId = 'w_' + Date.now();
+            workers.push({
+                id: newId,
+                name: name,
+                status: 'idle',
+                currentProduct: '',
+                startTime: null,
+                elapsed: 0
+            });
+
+            input.value = '';
+            saveData();
+            renderWorkerGrid();
+            renderWorkerPills();
+            updateDashboardStats();
+            showToast(`새 작업자 [${name}] 등록이 완료되었습니다.`, 'success');
+        }
+
+        // 작업자 등록 해제
+        async function removeWorker(id) {
+            const worker = workers.find(w => w.id === id);
+            if (!worker) return;
+
+            if (worker.status === 'running') {
+                showToast('생산중인 작업자는 등록 해제할 수 없습니다. 먼저 생산을 종료해 주세요.', 'error');
+                return;
+            }
+
+            const confirmed = await showConfirm(
+                '작업자 등록 해제',
+                `진짜로 작업자 [${worker.name}]를 등록 해제하시겠습니까?<br>해당 직원의 누적 상태 데이터가 해제됩니다.`,
+                true
+            );
+
+            if (confirmed) {
+                workers = workers.filter(w => w.id !== id);
+                saveData();
+                renderWorkerGrid();
+                renderWorkerPills();
+                updateDashboardStats();
+                showToast('작업자 등록을 해제했습니다.', 'info');
+            }
+        }
+
+        // 특정 작업자 생산 기동 시작
+        function startProduction(id) {
+            const workerIndex = workers.findIndex(w => w.id === id);
+            if (workerIndex === -1) return;
+
+            const selectEl = document.getElementById(`prod-select-${id}`);
+            const customInputEl = document.getElementById(`prod-custom-${id}`);
+            
+            let productName = '';
+            
+            if (selectEl.value === 'CUSTOM_INPUT') {
+                productName = customInputEl.value.trim();
+            } else {
+                productName = selectEl.value;
+            }
+
+            if (!productName) {
+                showToast('생산할 제품명을 지정하거나 직접 기입해 주세요.', 'warning');
+                selectEl.focus();
+                return;
+            }
+
+            // 상태 가동 업데이트
+            workers[workerIndex].status = 'running';
+            workers[workerIndex].currentProduct = productName;
+            workers[workerIndex].startTime = new Date().toISOString();
+            workers[workerIndex].elapsed = 0;
+
+            saveData();
+            renderWorkerGrid();
+            renderWorkerPills();
+            updateDashboardStats();
+            showToast(`[${workers[workerIndex].name}] - ${productName} 생산 가동 개시!`, 'info');
+        }
+
+        // 생산 종료시 수량 입력을 위한 모달 트리거링
+        function openEndProductionModal(id) {
+            const worker = workers.find(w => w.id === id);
+            if (!worker) return;
+
+            // 모달 매핑 세팅
+            document.getElementById('modal-worker-id').value = id;
+            document.getElementById('modal-worker-name').textContent = worker.name;
+            document.getElementById('modal-product-name').textContent = worker.currentProduct;
+            document.getElementById('modal-elapsed-time').textContent = `${worker.elapsed}초 (${formatTime(worker.elapsed)})`;
+            
+            const qtyInput = document.getElementById('modal-qty-input');
+            qtyInput.value = ''; // 필드 비우기
+
+            // 모달 오픈 액션
+            const modal = document.getElementById('qty-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-95');
+                qtyInput.focus();
+            }, 10);
+        }
+
+        // 수량 입력 모달 클로즈
+        function closeQtyModal() {
+            const modal = document.getElementById('qty-modal');
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // 완료 입력 및 최종 연산 저장 (ST 공식: 소요시간/수량)
+        function submitProductionEnd() {
+            const id = document.getElementById('modal-worker-id').value;
+            const qtyInput = document.getElementById('modal-qty-input');
+            const qtyValue = parseInt(qtyInput.value);
+
+            if (isNaN(qtyValue) || qtyValue <= 0) {
+                showToast('정상적인 생산 수량을 1개 이상 입력해 주세요.', 'warning');
+                qtyInput.focus();
+                return;
+            }
+
+            const workerIndex = workers.findIndex(w => w.id === id);
+            if (workerIndex === -1) return;
+
+            const worker = workers[workerIndex];
+            const durationSec = worker.elapsed;
+            const endTime = new Date().toISOString();
+            
+            // ST 계산 (초단위 / 개수) -> 소수점 2자리 반올림
+            const calculatedST = parseFloat((durationSec / qtyValue).toFixed(2));
+
+            // 새 이력 데이터 로그 구조체 구성
+            const newLog = {
+                id: 'log_' + Date.now(),
+                workerName: worker.name,
+                productName: worker.currentProduct,
+                startTime: worker.startTime,
+                endTime: endTime,
+                durationSec: durationSec,
+                quantity: qtyValue,
+                st: calculatedST
+            };
+
+            // 로그에 저장
+            logs.unshift(newLog); // 최신 내역 우선 추가
+
+            // 해당 작업자 상태 대기로 환원
+            worker.status = 'idle';
+            worker.elapsed = 0;
+            worker.startTime = null;
+
+            saveData();
+            closeQtyModal();
+            renderWorkerGrid();
+            renderWorkerPills();
+            renderWorkOrders(); // 진행도 갱신
+            renderLogsTable();
+            updateDashboardStats();
+            showToast(`[${worker.name}] 생산 결과가 기록되었습니다. ST: ${calculatedST}초/개`, 'success');
+        }
+
+        // 이력 데이터 목록 뷰어 렌더링
+        function renderLogsTable(filteredLogs = null) {
+            const tbody = document.getElementById('log-table-body');
+            const emptyState = document.getElementById('empty-logs-state');
+            
+            // 기존 데이터 청소 (가이드라인 제외)
+            const rows = tbody.querySelectorAll('tr:not(#empty-logs-state)');
+            rows.forEach(r => r.remove());
+
+            const displayData = filteredLogs || logs;
+
+            if (displayData.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            displayData.forEach((log, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 transition-colors text-slate-700 dark:text-slate-300 font-medium';
+                
+                // 역순으로 랭크 매기기
+                const globalIndex = logs.length - logs.indexOf(log);
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 text-center text-slate-400 dark:text-slate-500 font-normal">${globalIndex}</td>
+                    <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">${log.workerName}</td>
+                    <td class="py-3 px-4">${log.productName}</td>
+                    <td class="py-3 px-4 text-center text-slate-500 dark:text-slate-400">${formatTimestamp(log.startTime)}</td>
+                    <td class="py-3 px-4 text-center text-slate-500 dark:text-slate-400">${formatTimestamp(log.endTime)}</td>
+                    <td class="py-3 px-4 text-center text-indigo-600 dark:text-indigo-400 font-semibold">${log.durationSec}초</td>
+                    <td class="py-3 px-4 text-center text-slate-800 dark:text-slate-200 font-bold">${log.quantity.toLocaleString()}개</td>
+                    <td class="py-3 px-4 text-center bg-indigo-50/40 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-400 font-extrabold text-sm border-x border-indigo-100/50 dark:border-slate-800">
+                        ${log.st.toFixed(2)} 초
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <button onclick="deleteSingleLog('${log.id}')" class="text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors" title="이 이력 삭제">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    </td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 실시간 이력 검색 필터 기능
+        function filterLogs() {
+            const term = document.getElementById('log-search-input').value.toLowerCase().trim();
+            if (!term) {
+                renderLogsTable();
+                return;
+            }
+
+            const filtered = logs.filter(log => 
+                log.workerName.toLowerCase().includes(term) || 
+                log.productName.toLowerCase().includes(term)
+            );
+
+            renderLogsTable(filtered);
+        }
+
+        // 단일 가동 로그 행 삭제
+        async function deleteSingleLog(logId) {
+            const confirmed = await showConfirm(
+                '생산 이력 개별 파기',
+                '이 특정 가동 이력 데이터를 영구적으로 삭제하시겠습니까?<br>삭제 시 오늘 목표 진행률도 즉시 갱신됩니다.',
+                true
+            );
+
+            if (confirmed) {
+                logs = logs.filter(l => l.id !== logId);
+                saveData();
+                renderLogsTable();
+                renderWorkOrders(); 
+                updateDashboardStats();
+                showToast('해당 가동 이력을 성공적으로 파기했습니다.', 'info');
+            }
+        }
+
+        // 이력 데이터 전체 클리어
+        async function clearLogs() {
+            if (logs.length === 0) {
+                showToast('삭제할 생산 이력 데이터가 존재하지 않습니다.', 'warning');
+                return;
+            }
+
+            const confirmed = await showConfirm(
+                '생산 완료 전체 삭제',
+                '모든 완료 데이터가 전체 초기화됩니다.<br>(등록된 작업자 명단 및 기본 작업지시는 그대로 안전하게 보존됩니다)',
+                true
+            );
+
+            if (confirmed) {
+                logs = [];
+                saveData();
+                renderLogsTable();
+                renderWorkOrders(); 
+                updateDashboardStats();
+                showToast('모든 가동 이력 로그가 초기화되었습니다.', 'info');
+            }
+        }
+
+        // 측정 데이터를 Excel과 연동하기 편리한 CSV 포맷으로 인코딩해 다운로드
+        function exportLogsToCSV() {
+            if (logs.length === 0) {
+                showToast('기록된 이력이 없어 파일 다운로드가 불가능합니다.', 'warning');
+                return;
+            }
+
+            // CSV 데이터 헤더 설정
+            let csvContent = "\ufeff번호,작업자,제품명,시작시간,종료시간,소요시간(초),완료수량,ST(초/개당)\n";
+
+            logs.forEach((log, index) => {
+                const no = logs.length - index;
+                const start = log.startTime ? new Date(log.startTime).toLocaleString('ko-KR') : '';
+                const end = log.endTime ? new Date(log.endTime).toLocaleString('ko-KR') : '';
+                
+                csvContent += `${no},"${log.workerName}","${log.productName}","${start}","${end}",${log.durationSec},${log.quantity},${log.st}\n`;
+            });
+
+            // Blob 생성 및 파일 바인딩 다운로드
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            
+            const now = new Date();
+            const filename = `MES_ST_리포트_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.csv`;
+            
+            link.setAttribute("href", url);
+            link.setAttribute("download", filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast('성공적으로 CSV 보고서 파일을 생성 및 전송했습니다!', 'success');
+        }
+
+        // 데이터 전체 리셋
+        async function resetAllData() {
+            const confirmed = await showConfirm(
+                '시스템 마스터 리셋',
+                '주의: 전체 시스템을 완전 초기화하고 초기 상태로 복구하시겠습니까?<br>모든 작업자 정보, 작업 지시 및 가동 로그가 영구 소멸됩니다.',
+                true
+            );
+
+            if (confirmed) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        // PROMISE 기반 커스텀 컨펌 박스 (기본 alert/confirm을 대체)
+        function showConfirm(title, message, isDangerous = true) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirm-modal');
+                const titleEl = document.getElementById('confirm-modal-title');
+                const msgEl = document.getElementById('confirm-modal-message');
+                const okBtn = document.getElementById('confirm-ok-btn');
+                const cancelBtn = document.getElementById('confirm-cancel-btn');
+                const iconBox = document.getElementById('confirm-icon-box');
+                const icon = document.getElementById('confirm-icon');
+
+                titleEl.textContent = title;
+                msgEl.innerHTML = message;
+
+                // 스타일 분기처리 (위험 경고 vs 일반 승인)
+                if (isDangerous) {
+                    iconBox.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 w-12 h-12 rounded-full flex items-center justify-center mx-auto";
+                    icon.className = "fa-solid fa-triangle-exclamation text-xl";
+                    okBtn.className = "flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-md";
+                } else {
+                    iconBox.className = "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 w-12 h-12 rounded-full flex items-center justify-center mx-auto";
+                    icon.className = "fa-solid fa-circle-question text-xl";
+                    okBtn.className = "flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-all shadow-md";
+                }
+
+                function cleanup() {
+                    modal.classList.add('opacity-0');
+                    modal.querySelector('div').classList.add('scale-95');
+                    setTimeout(() => {
+                        modal.classList.add('hidden');
+                    }, 300);
+                }
+
+                okBtn.onclick = () => {
+                    cleanup();
+                    resolve(true);
+                };
+
+                cancelBtn.onclick = () => {
+                    cleanup();
+                    resolve(false);
+                };
+
+                // 모달 오픈 액션
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    modal.querySelector('div').classList.remove('scale-95');
+                }, 10);
+            });
+        }
+
+        // Custom UI Toast 알림 함수 (alert 방지용)
+        function showToast(message, type = 'info') {
+            let container = document.getElementById('toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toast-container';
+                container.className = 'fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full';
+                document.body.appendChild(container);
+            }
+
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-800 text-white';
+            let iconClass = 'fa-circle-info';
+            
+            if (type === 'success') {
+                bgClass = 'bg-emerald-600 text-white shadow-emerald-500/20';
+                iconClass = 'fa-circle-check';
+            } else if (type === 'error') {
+                bgClass = 'bg-rose-600 text-white shadow-rose-500/20';
+                iconClass = 'fa-triangle-exclamation';
+            } else if (type === 'warning') {
+                bgClass = 'bg-amber-500 text-slate-900 shadow-amber-500/20';
+                iconClass = 'fa-triangle-exclamation';
+            } else if (type === 'info') {
+                bgClass = 'bg-blue-600 text-white shadow-blue-500/20';
+                iconClass = 'fa-circle-info';
+            }
+
+            toast.className = `flex items-center gap-3 p-4 rounded-xl shadow-lg transition-all duration-300 transform translate-y-5 opacity-0 ${bgClass}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconClass} text-lg"></i>
+                <div class="text-xs font-semibold flex-1">${message}</div>
+                <button class="opacity-50 hover:opacity-100 transition-opacity ml-auto" onclick="this.parentElement.remove()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-5', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 4000);
+        }
+
+        // 엔터키 이벤트 감지 등록
+        function initKeyEvents() {
+            document.getElementById('new-worker-name').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    addWorker();
+                }
+            });
+
+            document.getElementById('modal-qty-input').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    submitProductionEnd();
+                }
+            });
+
+            document.getElementById('new-wo-product').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    document.getElementById('new-wo-qty').focus();
+                }
+            });
+
+            document.getElementById('new-wo-qty').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    addWorkOrder();
+                }
+            });
+        }
+
+        // 윈도우 로드 시 프로그램 초기화
+        window.onload = function() {
+            loadData();
+            startLiveClock();
+            startTimerLoop();
+            renderWorkerGrid();
+            renderWorkerPills();
+            renderWorkOrders();
+            renderLogsTable();
+            updateDashboardStats();
+            initKeyEvents();
+            
+            showToast('종합 도넛 달성률 및 환경 제어가 개선된 시스템이 활성화되었습니다.', 'success');
+        };
+    </script>
+</body>
+</html>
